@@ -14,7 +14,7 @@ A mobile-first, Arabic RTL 3D scene editor and AI-directed production pipeline f
 - Project files preserve the scene/timeline documents, editor state and a manifest.
 
 ## Production architecture
-See [architecture](docs/architecture.md), [API contract](docs/api.md), [prompt format](docs/prompt-format.md), [model registry](model-registry/models.yaml), and [roadmap](docs/ROADMAP.md).
+See [architecture](docs/architecture.md), [API contract](docs/api.md), [prompt format](docs/prompt-format.md), [Blender/FFmpeg pipeline](docs/BLENDER_PIPELINE.md), [ComfyUI integration notes](workflows/README.md), [model registry](model-registry/models.yaml), and [roadmap](docs/ROADMAP.md).
 
 The API/worker architecture is scaffolded, not a hosted GPU service. The API refuses render jobs until real workers and a queue adapter are installed. GitHub Pages cannot run Hunyuan3D, Wan, ComfyUI or Blender inference. A separate GPU machine is required for those tasks.
 
