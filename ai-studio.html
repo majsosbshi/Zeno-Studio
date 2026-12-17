@@ -25,7 +25,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin:25px}
 <body>
 <header><div class="brand">ZENO <small>AI DIRECTOR</small></div><button onclick="location.href='index.html'">العودة إلى الاستوديو</button></header>
 <main>
-<section class="intro"><h1>حوّل فكرتك إلى فيلم</h1><p>اكتب فكرتك، وسيجهّز لك المخرج المحلي تصورًا أوليًا للقصة واللقطات وحركة الكاميرا لتراجعها قبل الإنتاج.</p></section>
+<section class="intro"><h1>مخرج Zeno بالذكاء الاصطناعي</h1><p>نموذج لغوي مفتوح المصدر يعمل محليًا داخل المتصفح. لا API مدفوع، ولا اشتراك، ولا مفتاح سري.</p></section>
 <section class="panel">
 <label for="idea">ما الفكرة التي تريد تحويلها إلى فيديو؟</label>
 <textarea id="idea" placeholder="مثال: سفينة حاويات عملاقة تعلق في قناة السويس وسط عاصفة رملية، وتتجمع السفن خلفها بينما تحاول القاطرات تحريرها..."></textarea>
@@ -33,40 +33,52 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin:25px}
 <div><label for="style">الأسلوب البصري</label><select id="style"><option value="cinematic">سينمائي واقعي</option><option value="animated">رسوم سينمائية متحركة</option><option value="hybrid">مزيج 3D ورسوم سينمائية</option><option value="documentary">وثائقي</option></select></div></div>
 <div class="row"><div><label for="ratio">أبعاد الفيديو</label><select id="ratio"><option value="9:16">عمودي 9:16 · Reels / Shorts</option><option value="16:9">أفقي 16:9 · YouTube</option><option value="1:1">مربع 1:1</option></select></div>
 <div><label for="language">لغة السرد</label><select id="language"><option value="ar">العربية</option><option value="none">بدون تعليق صوتي</option></select></div></div>
-<div class="actions"><button class="primary" id="generate">إنشاء مخطط الفيلم</button><button id="sample">استخدام مثال جاهز</button></div>
-<div class="notice">شفافية مهمة: هذه النسخة الأولى تستخدم مخططًا محليًا قائمًا على قواعد، ولا تتصل بعد بنموذج لغوي توليدي أو نموذج يحوّل النص مباشرةً إلى فيديو. لا تحتاج إلى API أو اشتراك أو مفتاح سري.</div>
+<div class="actions"><button class="primary" id="loadModel">تحميل نموذج الذكاء الاصطناعي</button><button id="generate" disabled>✦ أنشئ الفيلم بالذكاء الاصطناعي</button><button id="sample">استخدام مثال جاهز</button></div>
+<div class="panel" style="margin-top:12px"><b id="aiStatus">النموذج غير محمّل</b><p class="muted" id="aiDetail">سيتم تنزيل نموذج Qwen2.5 بحجم يقارب 1.6GB لأول مرة، ثم يُحفظ في ذاكرة المتصفح إن سمح التخزين.</p><progress id="progress" max="100" value="0" style="width:100%;height:10px;accent-color:#e5a64d"></progress></div>
+<div class="notice">الذكاء الاصطناعي هنا نموذج مفتوح المصدر يعمل على جهازك عبر WebGPU. يتطلب متصفحًا يدعم WebGPU وذاكرة كافية. لا ينتج فيديو نهائيًا بعد؛ بل يكتب سيناريو وخطة لقطات أصلية بالذكاء الاصطناعي. توليد الفيديو سيكون محركًا منفصلًا لاحقًا.</div>
 </section>
 <section id="result" class="panel"><div class="scene-head"><h2 style="font-size:17px;margin:0">خطة الفيلم</h2><span class="tag">مخطط أولي</span></div><div id="preview"><i class="sun"></i><span class="label" id="previewTitle">معاينة تصورية</span></div><p class="muted" id="summary"></p><div id="scenes"></div><div class="actions"><button class="primary" id="download">تصدير خطة المشاهد JSON</button><button id="copy">نسخ الخطة</button><button id="backToStudio">فتح استوديو 3D</button></div></section>
 <footer>Zeno Studio · أدوات مجانية ومفتوحة المصدر حيثما أمكن</footer>
 </main>
-<script>
-const $=id=>document.getElementById(id);let plan=null;
-const words=s=>s.trim().split(/\s+/).filter(Boolean);
-function buildPlan(){
- const idea=$('idea').value.trim();if(words(idea).length<4){alert('اكتب فكرة أوضح، من أربع كلمات على الأقل.');return}
- const seconds=Number($('duration').value),count=Math.max(3,Math.min(8,Math.ceil(seconds/9)));
- const hasShip=/سفين|بحر|سفينة|قارب|ناقلة|سفن|قناة السويس/i.test(idea),hasStorm=/عاصف|رمل|غبار|إعصار|رياح|مطر/i.test(idea),hasSpace=/فضاء|كوكب|مجرة|نجوم|صاروخ/i.test(idea);
- const subject=hasShip?'السفينة والبيئة البحرية':hasSpace?'المركبة والفضاء':'العنصر الرئيسي في القصة';
- const templates=[
- ['افتتاحية واسعة','لقطة تأسيسية واسعة تكشف المكان وحجم الحدث.','اندفاع كاميرا بطيء إلى الأمام مع عمق ميدان واضح.'],
- ['تقديم الحدث','إظهار '+subject+' بوضوح مع إبراز التفاصيل المهمة.','حركة جانبية ناعمة تكشف الشكل والحجم.'],
- ['تصاعد التوتر','إظهار العائق أو الخطر الذي يغيّر مسار القصة.','اقتراب تدريجي مع اهتزاز سينمائي خفيف عند الذروة.'],
- ['تفاصيل قريبة','لقطات تفصيلية للعناصر المؤثرة في الحدث.','حركة تتبع قصيرة وتركيز انتقائي على العنصر.'],
- ['الذروة','أقوى لحظة بصرية في القصة مع توضيح السبب والنتيجة.','حركة كاميرا ديناميكية ثم تباطؤ لحظة الحدث.'],
- ['الحل أو النتيجة','عرض النتيجة النهائية وما تغيّر في المشهد.','انسحاب كاميرا هادئ يكشف الصورة كاملة.'],
- ['الخاتمة','لقطة ختامية قوية تترك أثرًا بصريًا واضحًا.','تثبيت تدريجي للصورة مع مساحة بصرية مريحة.'],
- ['لقطة أخيرة','تأكيد الفكرة الأساسية بصريًا دون إضافة معلومة غير مثبتة.','تلاشي بصري هادئ في نهاية اللقطة.']
- ];
- const scenes=[];for(let i=0;i<count;i++){let t=templates[Math.min(i,templates.length-1)];let desc=t[1];if(hasStorm&&i===2)desc='تصاعد العاصفة وتأثيرها المرئي على '+subject+'.';if(hasShip&&i===3)desc='تفاصيل الحاويات وهيكل السفينة والمياه المحيطة بها.';scenes.push({number:i+1,title:t[0],duration:Number((seconds/count).toFixed(1)),visual:desc,camera:t[2],motion:i===0?'بطيئة':i===4?'ديناميكية':'ناعمة',prompt:idea+' | '+desc+' | '+t[2]})}
- plan={project:'Zeno Studio AI Director',version:1,idea,duration:seconds,visualStyle:$('style').value,aspectRatio:$('ratio').value,narration:$('language').value,summary:'خطة أولية من '+count+' لقطات. يجب التحقق من الوقائع والتفاصيل قبل إنتاج فيديو وثائقي.',scenes};
- $('summary').textContent=plan.summary+' الأسلوب: '+$('style').selectedOptions[0].text+' · الأبعاد: '+plan.aspectRatio;
- $('previewTitle').textContent=hasShip?'تصور بصري: مشهد بحري':hasSpace?'تصور بصري: مشهد فضائي':'تصور بصري للمشهد الرئيسي';
- $('scenes').innerHTML=scenes.map(s=>'<article class="scene"><div class="scene-head"><h3>'+s.number+'. '+s.title+'</h3><span class="tag">'+s.duration+' ث</span></div><p><b>الصورة:</b> '+s.visual+'</p><p><b>حركة الكاميرا:</b> '+s.camera+'</p></article>').join('');
- $('result').style.display='block';$('result').scrollIntoView({behavior:'smooth'}); 
+<script type="module">
+import { CreateMLCEngine } from "https://esm.sh/@mlc-ai/web-llm@0.2.87";
+const $=id=>document.getElementById(id);
+let engine=null,plan=null,busy=false;
+const MODEL="Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
+function status(a,b){$("aiStatus").textContent=a;$("aiDetail").textContent=b}
+async function loadModel(){
+ if(engine)return;
+ if(!("gpu" in navigator)){status("هذا المتصفح لا يدعم WebGPU","جرّب أحدث إصدار من Chrome. لا يمكن تشغيل النموذج محليًا في هذا المتصفح.");return}
+ $("loadModel").disabled=true;status("جارٍ فحص قدرة الجهاز…","قد يستغرق تحميل النموذج الأول وقتًا ومساحة تخزين كبيرة.");
+ try{
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter)throw new Error("لم يتم العثور على معالج رسومي متوافق مع WebGPU.");
+  engine=await CreateMLCEngine(MODEL,{initProgressCallback:p=>{const v=Math.round((p.progress||0)*100);$("progress").value=v;status("تحميل النموذج: "+v+"%",p.text||"يرجى إبقاء الصفحة مفتوحة وعدم إغلاق المتصفح.")}});
+  $("generate").disabled=false;$("loadModel").textContent="النموذج جاهز";status("الذكاء الاصطناعي جاهز ✓","تم تحميل "+MODEL+" ويعمل محليًا على جهازك.");
+ }catch(e){console.error(e);engine=null;$("loadModel").disabled=false;status("تعذّر تشغيل النموذج",String(e.message||e)+" — قد لا يدعم متصفح الهاتف WebGPU أو قد لا تتوفر ذاكرة كافية.");}
 }
-$('generate').onclick=buildPlan;
-$('sample').onclick=()=>{$('idea').value='سفينة حاويات عملاقة تعلق في قناة السويس وسط عاصفة رملية، وتتجمع السفن خلفها بينما تحاول القاطرات تحريرها.';buildPlan()};
-$('download').onclick=()=>{if(!plan)return;const blob=new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='zeno-film-plan.json';a.click();URL.revokeObjectURL(url)};
-$('copy').onclick=async()=>{if(!plan)return;const text=JSON.stringify(plan,null,2);try{await navigator.clipboard.writeText(text);alert('تم نسخ الخطة')}catch(e){prompt('انسخ الخطة من هنا',text)}};
-$('backToStudio').onclick=()=>location.href='index.html';
+function extractJSON(s){let t=s.replace(/<think>[\s\S]*?<\/think>/g,"").trim();t=t.replace(/^\s*```json/i,"").replace(/^\s*```/,"").replace(/```\s*$/,"").trim();const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a>=0&&b>a)t=t.slice(a,b+1);return JSON.parse(t)}
+function renderPlan(p){
+ if(!p||!Array.isArray(p.scenes)||!p.scenes.length)throw new Error("لم يُرجع النموذج قائمة مشاهد مفهومة.");
+ plan=p;$("summary").textContent=(p.logline||p.summary||"تم إنشاء خطة الفيلم بواسطة النموذج.")+" · الأسلوب: "+$("style").selectedOptions[0].text+" · الأبعاد: "+$("ratio").value;
+ $("previewTitle").textContent=p.title||"تصور الفيلم";
+ $("scenes").innerHTML=p.scenes.map((s,i)=>'<article class="scene"><div class="scene-head"><h3>'+(i+1)+'. '+(s.title||"مشهد")+'</h3><span class="tag">'+(s.duration_seconds||s.duration||"—")+' ث</span></div><p><b>الصورة:</b> '+(s.visual_description||s.visual||"")+'</p><p><b>حركة الكاميرا:</b> '+(s.camera_movement||s.camera||"")+'</p><p><b>الحركة داخل المشهد:</b> '+(s.action||s.motion||"")+'</p><p><b>تعليمات التوليد:</b> '+(s.video_prompt||s.prompt||"")+'</p></article>').join("");
+ $("result").style.display="block";$("result").scrollIntoView({behavior:"smooth"});
+}
+async function generate(){
+ const idea=$("idea").value.trim();if(idea.length<8){alert("اكتب فكرة أوضح.");return}if(!engine){alert("حمّل نموذج الذكاء الاصطناعي أولًا.");return}if(busy)return;
+ busy=true;$("generate").disabled=true;status("المخرج يكتب السيناريو…","النموذج يحلل فكرتك ويبتكر مشاهد متسلسلة. قد يستغرق ذلك بعض الوقت.");
+ const seconds=Number($("duration").value),style=$("style").selectedOptions[0].text,ratio=$("ratio").value,voice=$("language").value;
+ const prompt="أنت مخرج سينمائي وكاتب سيناريو محترف. أنشئ خطة فيديو أصلية اعتمادًا على فكرة المستخدم فقط. اكتب بالعربية. لا تخترع حقائق تاريخية؛ ميّز الافتراضات الدرامية. اصنع بنية سردية مترابطة، وتجنب تكرار اللقطات. أعد JSON صالحًا فقط دون Markdown بهذه البنية: {title:string,logline:string,visual_style:string,aspect_ratio:string,total_duration_seconds:number,scenes:[{title:string,duration_seconds:number,visual_description:string,camera_movement:string,action:string,lighting:string,video_prompt:string}]} اجعل مجموع مدد المشاهد قريبًا من "+seconds+" ثانية. الأسلوب: "+style+". الأبعاد: "+ratio+". التعليق الصوتي: "+(voice==="ar"?"عربي":"بدون تعليق صوتي")+". كل video_prompt وصف تصويري غني قابل للاستخدام لاحقًا في مولد فيديو. فكرة المستخدم: "+idea;
+ try{
+  const res=await engine.chat.completions.create({messages:[{role:"system",content:"أنت Zeno AI Director. أنت نموذج ذكاء اصطناعي مخرج أفلام. اتبع صيغة JSON المطلوبة بدقة."},{role:"user",content:prompt}],temperature:0.8,max_tokens:1800});
+  const raw=res.choices?.[0]?.message?.content||"";const parsed=extractJSON(raw);parsed.project="Zeno Studio";parsed.idea=idea;parsed.model=MODEL;renderPlan(parsed);status("اكتمل السيناريو بالذكاء الاصطناعي ✓","تم إنشاء "+parsed.scenes.length+" مشاهد باستخدام النموذج المحلي.");
+ }catch(e){console.error(e);status("لم تكتمل عملية التوليد",String(e.message||e));alert("حدث خطأ أثناء توليد السيناريو: "+(e.message||e));}
+ finally{busy=false;$("generate").disabled=!engine;}
+}
+$("loadModel").onclick=loadModel;$("generate").onclick=generate;
+$("sample").onclick=()=>$("idea").value="سفينة حاويات ضخمة تعلق في قناة السويس خلال عاصفة رملية. أريد قصة وثائقية مشوقة تشرح الحدث، ردود الفعل، ومحاولات تحرير السفينة، مع لقطات بحرية واقعية وحركة كاميرا سينمائية.";
+$("download").onclick=()=>{if(!plan)return;const blob=new Blob([JSON.stringify(plan,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="zeno-ai-film-plan.json";a.click();URL.revokeObjectURL(url)};
+$("copy").onclick=async()=>{if(!plan)return;try{await navigator.clipboard.writeText(JSON.stringify(plan,null,2));alert("تم نسخ الخطة")}catch(e){prompt("انسخ الخطة",JSON.stringify(plan,null,2))}};
+$("backToStudio").onclick=()=>location.href="index.html";
 </script></body></html>
