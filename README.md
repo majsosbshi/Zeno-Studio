@@ -13,6 +13,9 @@ A mobile-first, Arabic RTL 3D scene editor and AI-directed production pipeline f
 - AI Director exports a canonical `scene.json` and `timeline.json`.
 - Project files preserve the scene/timeline documents, editor state and a manifest.
 
+## Open-source stack
+See [curated open-source tools and integration status](docs/OPEN_SOURCE_STACK.md).
+
 ## Production architecture
 See [architecture](docs/architecture.md), [API contract](docs/api.md), [prompt format](docs/prompt-format.md), [Blender/FFmpeg pipeline](docs/BLENDER_PIPELINE.md), [ComfyUI integration notes](workflows/README.md), [model registry](model-registry/models.yaml), and [roadmap](docs/ROADMAP.md).
 
