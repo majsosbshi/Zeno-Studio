@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0.0",
+  "project_id": "zeno-example-001",
+  "title": "Desert cinematic test",
+  "logline": "A lone traveler crosses a dune at sunset.",
+  "aspect_ratio": "9:16",
+  "fps": 24,
+  "duration_seconds": 8,
+  "style": "hybrid 3D cinematic animation",
+  "language": "en",
+  "notes": "Example contract only; no model generated this file.",
+  "shots": [
+    {
+      "id": "shot-001",
+      "title": "Dune reveal",
+      "duration_seconds": 8,
+      "visual_description": "A wide desert dune at sunset with wind moving fine sand.",
+      "video_prompt": "Cinematic vertical shot, slow orbit camera, physically plausible wind-blown sand, warm sunset key light and cool sky fill.",
+      "camera": {
+        "type": "orbit",
+        "lens_mm": 50,
+        "start": [
+          4,
+          -5,
+          2.2
+        ],
+        "end": [
+          0,
+          -5,
+          2.2
+        ],
+        "movement": "slow orbit",
+        "target": "traveler"
+      },
+      "lighting": {
+        "time": "sunset",
+        "key": "warm low sun",
+        "fill": "soft blue sky",
+        "mood": "quiet and cinematic"
+      },
+      "assets": [
+        {
+          "id": "hero",
+          "kind": "character",
+          "prompt": "A traveler in a weathered cloak, stylized PBR 3D"
+        }
+      ],
+      "motion": {
+        "type": "walk_and_turn",
+        "intensity": 0.35,
+        "description": "Slow natural walk and slight turn"
+      }
+    }
+  ]
+}
