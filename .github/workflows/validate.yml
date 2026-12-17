@@ -38,7 +38,7 @@ jobs:
           console.log('Validated JSON schemas');
           NODE
       - name: Validate Python API syntax
-        run: python -m compileall -q services/api
+        run: python -m compileall -q services/api blender
       - name: Validate project contracts
         run: |
           python -m pip install --quiet jsonschema==4.23.0
