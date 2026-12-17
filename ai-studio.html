@@ -37,7 +37,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin:25px}
 <div class="panel" style="margin-top:12px"><b id="aiStatus">النموذج غير محمّل</b><p class="muted" id="aiDetail">سيتم تنزيل نموذج Qwen2.5 بحجم يقارب 1.6GB لأول مرة، ثم يُحفظ في ذاكرة المتصفح إن سمح التخزين.</p><progress id="progress" max="100" value="0" style="width:100%;height:10px;accent-color:#e5a64d"></progress></div>
 <div class="notice">الذكاء الاصطناعي هنا نموذج مفتوح المصدر يعمل على جهازك عبر WebGPU. يتطلب متصفحًا يدعم WebGPU وذاكرة كافية. لا ينتج فيديو نهائيًا بعد؛ بل يكتب سيناريو وخطة لقطات أصلية بالذكاء الاصطناعي. توليد الفيديو سيكون محركًا منفصلًا لاحقًا.</div>
 </section>
-<section id="result" class="panel"><div class="scene-head"><h2 style="font-size:17px;margin:0">خطة الفيلم</h2><span class="tag">مخطط أولي</span></div><div id="preview"><i class="sun"></i><span class="label" id="previewTitle">معاينة تصورية</span></div><p class="muted" id="summary"></p><div id="scenes"></div><div class="actions"><button class="primary" id="download">تصدير خطة المشاهد JSON</button><button id="copy">نسخ الخطة</button><button id="backToStudio">فتح استوديو 3D</button></div></section>
+<section id="result" class="panel"><div class="scene-head"><h2 style="font-size:17px;margin:0">خطة الفيلم</h2><span class="tag">مخطط أولي</span></div><div id="preview"><i class="sun"></i><span class="label" id="previewTitle">معاينة تصورية</span></div><p class="muted" id="summary"></p><div id="scenes"></div><div class="actions"><button class="primary" id="download">تصدير خطة المشاهد JSON</button><button id="copy">نسخ الخطة</button><button id="sendToStudio">إرسال الخطة إلى الاستوديو</button><button id="backToStudio">فتح استوديو 3D</button></div></section>
 <footer>Zeno Studio · أدوات مجانية ومفتوحة المصدر حيثما أمكن</footer>
 </main>
 <script type="module">
@@ -80,5 +80,6 @@ $("loadModel").onclick=loadModel;$("generate").onclick=generate;
 $("sample").onclick=()=>$("idea").value="سفينة حاويات ضخمة تعلق في قناة السويس خلال عاصفة رملية. أريد قصة وثائقية مشوقة تشرح الحدث، ردود الفعل، ومحاولات تحرير السفينة، مع لقطات بحرية واقعية وحركة كاميرا سينمائية.";
 $("download").onclick=()=>{if(!plan)return;const blob=new Blob([JSON.stringify(plan,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="zeno-ai-film-plan.json";a.click();URL.revokeObjectURL(url)};
 $("copy").onclick=async()=>{if(!plan)return;try{await navigator.clipboard.writeText(JSON.stringify(plan,null,2));alert("تم نسخ الخطة")}catch(e){prompt("انسخ الخطة",JSON.stringify(plan,null,2))}};
+$("sendToStudio").onclick=()=>{if(!plan)return;try{localStorage.setItem("zeno-ai-plan",JSON.stringify(plan));location.href="index.html"}catch(e){alert("تعذر نقل الخطة. قد تكون مساحة التخزين غير كافية.")}};
 $("backToStudio").onclick=()=>location.href="index.html";
 </script></body></html>
