@@ -30,7 +30,7 @@ jobs:
           import { spawnSync } from 'node:child_process';
           for (const file of ['index.html', 'ai-studio.html']) {
             const html = readFileSync(file, 'utf8');
-            const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+            const match = html.match(/<script type="module">([\s\\S]*?)<\/script>/);
             if (!match) throw new Error(`Missing module script in ${file}`);
             const target = `/tmp/${file.replace('.html', '.mjs')}`;
             writeFileSync(target, match[1]);
