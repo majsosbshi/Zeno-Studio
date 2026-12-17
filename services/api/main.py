@@ -31,7 +31,7 @@ class JobCreate(BaseModel):
     project_id: str
     kind: Literal["planner","asset","video_preview","blender","media","final"]
     quality: Literal["preview","draft","final"] = "preview"
-    input_refs: list[str] = []
+    input_refs: list[str] = Field(default_factory=list)
     seed: int | None = None
 
 @app.get("/health")
