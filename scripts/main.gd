@@ -15,12 +15,19 @@ var inspector_panel: PanelContainer
 var assets_panel: PanelContainer
 var object_count := 0
 var camera_mode := 0
+var selected_node: Node3D
+var pos_x_slider: HSlider
+var pos_y_slider: HSlider
+var pos_z_slider: HSlider
+var rot_y_slider: HSlider
+var scale_slider: HSlider
 
 func _ready() -> void:
     _build_editor_shell()
     _build_environment()
     _build_water()
     _build_ship()
+    selected_node = ship_root
     _build_camera()
     _set_time(0.0)
 
@@ -119,7 +126,7 @@ func _build_editor_shell() -> void:
     world_root.name = "World"
     sub_view.add_child(world_root)
 
-    inspector_panel = _build_drawer("INSPECTOR", ["Selected: ContainerShip", "Position  X 0.0  Y 0.0  Z 0.0", "Rotation  X 0°  Y 0°  Z 0°", "Scale  X 1.0  Y 1.0  Z 1.0", "Material: Hull Red", "Lighting: Cinematic"])
+    inspector_panel = _build_inspector_drawer()
     inspector_panel.visible = false
     inspector_panel.anchor_left = 0.12
     inspector_panel.anchor_right = 0.96
@@ -234,6 +241,83 @@ func _build_drawer(title_text: String, lines: Array) -> PanelContainer:
     close_btn.pressed.connect(func(): panel.visible = false)
     body.add_child(close_btn)
     return panel
+
+func _build_inspector_drawer() -> PanelContainer:
+    var panel := PanelContainer.new()
+    panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.05, 0.075, 0.98), Color(0.96, 0.58, 0.25)))
+    var body := VBoxContainer.new()
+    body.add_theme_constant_override("separation", 8)
+    panel.add_child(body)
+    var heading := Label.new()
+    heading.text = "INSPECTOR  /  TRANSFORM"
+    heading.add_theme_font_size_override("font_size", 15)
+    heading.add_theme_color_override("font_color", Color(0.98, 0.65, 0.34))
+    body.add_child(heading)
+    var selected_label := Label.new()
+    selected_label.name = "SelectedName"
+    selected_label.text = "Selected: ContainerShip"
+    selected_label.add_theme_font_size_override("font_size", 12)
+    body.add_child(selected_label)
+    pos_x_slider = _add_property_slider(body, "POSITION X", -30.0, 30.0, 0.1, 0.0)
+    pos_y_slider = _add_property_slider(body, "POSITION Y", -10.0, 30.0, 0.1, 0.0)
+    pos_z_slider = _add_property_slider(body, "POSITION Z", -30.0, 30.0, 0.1, 0.0)
+    rot_y_slider = _add_property_slider(body, "ROTATION Y", -180.0, 180.0, 1.0, 0.0)
+    scale_slider = _add_property_slider(body, "UNIFORM SCALE", 0.2, 3.0, 0.05, 1.0)
+    var reset_btn := _make_button("RESET TRANSFORM", 150)
+    reset_btn.pressed.connect(_reset_selected_transform)
+    body.add_child(reset_btn)
+    var close_btn := _make_button("CLOSE", 90)
+    close_btn.pressed.connect(func(): panel.visible = false)
+    body.add_child(close_btn)
+    return panel
+
+func _add_property_slider(parent: VBoxContainer, caption: String, low: float, high: float, step_size: float, initial: float) -> HSlider:
+    var group := VBoxContainer.new()
+    group.add_theme_constant_override("separation", 1)
+    parent.add_child(group)
+    var label := Label.new()
+    label.text = caption
+    label.add_theme_font_size_override("font_size", 10)
+    label.add_theme_color_override("font_color", Color(0.72, 0.79, 0.88))
+    group.add_child(label)
+    var slider := HSlider.new()
+    slider.min_value = low
+    slider.max_value = high
+    slider.step = step_size
+    slider.value = initial
+    slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    slider.value_changed.connect(_apply_inspector_transform)
+    group.add_child(slider)
+    return slider
+
+func _refresh_inspector() -> void:
+    if not is_instance_valid(selected_node):
+        return
+    pos_x_slider.set_value_no_signal(selected_node.position.x)
+    pos_y_slider.set_value_no_signal(selected_node.position.y)
+    pos_z_slider.set_value_no_signal(selected_node.position.z)
+    rot_y_slider.set_value_no_signal(selected_node.rotation_degrees.y)
+    scale_slider.set_value_no_signal(selected_node.scale.x)
+    var name_label := inspector_panel.find_child("SelectedName", true, false)
+    if name_label is Label:
+        name_label.text = "Selected: " + selected_node.name
+
+func _apply_inspector_transform(_value: float) -> void:
+    if not is_instance_valid(selected_node):
+        return
+    selected_node.position = Vector3(pos_x_slider.value, pos_y_slider.value, pos_z_slider.value)
+    selected_node.rotation_degrees.y = rot_y_slider.value
+    selected_node.scale = Vector3.ONE * scale_slider.value
+    _show_status("Transform updated: " + selected_node.name)
+
+func _reset_selected_transform() -> void:
+    if not is_instance_valid(selected_node):
+        return
+    selected_node.position = Vector3.ZERO
+    selected_node.rotation = Vector3.ZERO
+    selected_node.scale = Vector3.ONE
+    _refresh_inspector()
+    _show_status("Transform reset: " + selected_node.name)
 
 func _build_environment() -> void:
     var world := WorldEnvironment.new()
@@ -353,6 +437,8 @@ func _add_object() -> void:
     var colors := [Color(0.95, 0.43, 0.16), Color(0.16, 0.48, 0.75), Color(0.25, 0.68, 0.48)]
     var primitive := _make_box(world_root, Vector3(2.5, 2.5, 2.5), Vector3(float(object_count % 4) * 3.0 - 4.5, 2.0, 5.0 + float(object_count) * 2.0), colors[object_count % colors.size()])
     primitive.name = "Primitive_%02d" % object_count
+    selected_node = primitive
+    _refresh_inspector()
     _show_status("Added " + primitive.name + " to the 3D scene")
 
 func _cycle_camera() -> void:
@@ -370,6 +456,7 @@ func _cycle_camera() -> void:
 func _toggle_inspector() -> void:
     inspector_panel.visible = not inspector_panel.visible
     assets_panel.visible = false
+    _refresh_inspector()
 
 func _toggle_assets() -> void:
     assets_panel.visible = not assets_panel.visible
