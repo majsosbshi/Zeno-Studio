@@ -45,7 +45,7 @@ footer{text-align:center;color:#71839a;font-size:10px;margin-top:35px}
 <div class="notice"><strong>معلومة مهمة:</strong> هذه الأداة تكتب خطة إخراج ولا تولّد ملف فيديو. تحتاج WebGPU ومتصفحًا متوافقًا وذاكرة رسومية كافية. إذا لم يدعم هاتفك تشغيل النموذج داخل المتصفح، ستظهر رسالة تشخيص بدل أن يتوقف الزر بصمت.</div>
 </aside>
 </div>
-<section id="result" class="panel"><div class="result-top"><div><div class="section-kicker">03 — DIRECTOR'S TREATMENT</div><h2>معالجة الفيلم</h2></div><span class="tag" id="sceneCount">0 مشاهد</span></div><div class="film-title" id="previewTitle"></div><div class="logline" id="summary"></div><div id="scenes"></div><div class="actions"><button class="primary" id="sendToStudio">إرسال الخطة إلى الاستوديو</button><button id="download">تصدير ملف الخطة</button><button id="copy">نسخ الخطة</button></div></section>
+<section id="result" class="panel"><div class="result-top"><div><div class="section-kicker">03 — DIRECTOR'S TREATMENT</div><h2>معالجة الفيلم</h2></div><span class="tag" id="sceneCount">0 مشاهد</span></div><div class="film-title" id="previewTitle"></div><div class="logline" id="summary"></div><div id="scenes"></div><div class="actions"><button class="primary" id="sendToStudio">إرسال الخطة إلى الاستوديو</button><button id="downloadScene">تصدير scene.json</button><button id="downloadTimeline">تصدير timeline.json</button><button id="download">تصدير ملف الخطة</button><button id="copy">نسخ الخطة</button></div></section>
 <footer>ZENO STUDIO · OPEN SOURCE FIRST · NO PAID API</footer>
 </main>
 <script type="module">
@@ -98,8 +98,34 @@ function extractJSON(raw){
  if(a<0||b<=a)throw new Error("النموذج لم يُرجع كائن JSON صالحًا. حاول مرة أخرى أو اختر النموذج الأكبر.");
  return JSON.parse(t.slice(a,b+1));
 }
+function buildProjectDocuments(p){
+ const seconds=Number(p.total_duration_seconds)||Number($("duration").value)||30;
+ const ratio=p.aspect_ratio||$("ratio").value;
+ const shots=p.scenes.map((s,i)=>({
+  id:"shot-"+String(i+1).padStart(3,"0"),title:s.title||"مشهد "+(i+1),
+  duration_seconds:Math.max(.25,Number(s.duration_seconds)||seconds/p.scenes.length),
+  visual_description:s.visual_description||s.visual||"",
+  video_prompt:s.video_prompt||s.prompt||"",
+  camera:{type:/orbit|دوران|حول/i.test(s.camera_movement||"")?"orbit":"cinematic",lens_mm:50,movement:s.camera_movement||s.camera||"حركة سينمائية هادئة"},
+  lighting:{time:"غير محدد",key:s.lighting||"إضاءة سينمائية مناسبة للمشهد",fill:"إضاءة محيطية ناعمة",mood:s.lighting||""},
+  assets:[],
+  motion:{type:"scene_action",intensity:.35,description:s.action||s.motion||"حركة طبيعية واضحة"}
+ }));
+ const scene={schema_version:"1.0.0",project_id:"zeno-"+Date.now(),title:p.title||"مشروع Zeno",logline:p.logline||p.summary||"",aspect_ratio:ratio,fps:24,duration_seconds:seconds,style:p.visual_style||$("style").value,language:"ar",notes:p.notes||"",shots};
+ const timeline={schema_version:"1.0.0",fps:24,duration_seconds:seconds,tracks:[
+  {id:"track-scene",type:"scene3d",name:"مشاهد 3D",enabled:true,clips:shots.map((s,i)=>({id:"clip-"+s.id,start:shots.slice(0,i).reduce((n,x)=>n+x.duration_seconds,0),duration:s.duration_seconds,source:"scene://"+s.id,shot_id:s.id}))},
+  ...[["camera","الكاميرا"],["motion","الحركة"],["video","الفيديو"],["text","النصوص"],["audio","الصوت"],["fx","المؤثرات"]].map(([type,name])=>({id:"track-"+type,type,name,enabled:true,clips:[]}))]
+ };
+ return {scene,timeline};
+}
+function saveJSONFile(data,name){
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function renderPlan(p){
  if(!p||!Array.isArray(p.scenes)||!p.scenes.length)throw new Error("الخطة لا تحتوي على مشاهد.");
+ const docs=buildProjectDocuments(p);
+ p.scene_document=docs.scene;p.timeline_document=docs.timeline;
  plan=p;
  $("previewTitle").textContent=p.title||"فيلم جديد";
  $("summary").textContent=(p.logline||p.summary||"")+(p.visual_style?" · "+p.visual_style:"")+" · "+(p.aspect_ratio||$("ratio").value);
@@ -128,8 +154,10 @@ async function generate(){
 $("loadModel").onclick=loadModel;$("generate").onclick=generate;
 $("model").onchange=()=>{if(engine&&loadedModel!==$("model").value){engine=null;loadedModel="";$("generate").disabled=true;setStatus("تم اختيار نموذج مختلف","اضغط تهيئة المخرج لتحميل النموذج المختار.","")}};
 $("sample").onclick=()=>{$("idea").value="فيلم وثائقي سينمائي عن سفينة الحاويات إيفر غيفن التي جنحت في قناة السويس عام 2021. ابدأ بلقطة جوية واسعة للقناة والسفينة وسط العاصفة الرملية، ثم وضّح أثر إغلاق الممر وتجمع السفن، وبعدها محاولات التعويم وانتهاء الأزمة. التزم بالوقائع المعروفة وافصل أي إعادة تمثيل بصري عن اللقطات التوثيقية.";};
-$("download").onclick=()=>{if(!plan)return;const blob=new Blob([JSON.stringify(plan,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="zeno-film-plan.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$("download").onclick=()=>{if(!plan)return;saveJSONFile(plan,"zeno-film-plan.json")};
+$("downloadScene").onclick=()=>{if(!plan?.scene_document)return;saveJSONFile(plan.scene_document,"scene.json")};
+$("downloadTimeline").onclick=()=>{if(!plan?.timeline_document)return;saveJSONFile(plan.timeline_document,"timeline.json")};
 $("copy").onclick=async()=>{if(!plan)return;try{await navigator.clipboard.writeText(JSON.stringify(plan,null,2));setStatus("تم نسخ الخطة","الخطة جاهزة للصق أو الحفظ.","ready")}catch(e){setStatus("تعذر النسخ","يمكنك استخدام زر تصدير ملف الخطة.","error")}};
-$("sendToStudio").onclick=()=>{if(!plan)return;try{localStorage.setItem("zeno-ai-plan",JSON.stringify(plan));location.href="index.html"}catch(e){setStatus("تعذر إرسال الخطة","مساحة التخزين غير كافية أو أن المتصفح منع التخزين.","error")}};
+$("sendToStudio").onclick=()=>{if(!plan)return;try{localStorage.setItem("zeno-ai-plan",JSON.stringify(plan));localStorage.setItem("zeno-scene-document",JSON.stringify(plan.scene_document||buildProjectDocuments(plan).scene));localStorage.setItem("zeno-timeline-document",JSON.stringify(plan.timeline_document||buildProjectDocuments(plan).timeline));location.href="index.html"}catch(e){setStatus("تعذر إرسال الخطة","مساحة التخزين غير كافية أو أن المتصفح منع التخزين.","error")}};
 $("backToStudio").onclick=()=>location.href="index.html";
 </script></body></html>
