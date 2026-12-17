@@ -1,24 +1,27 @@
 extends Node3D
-## Zeno Studio - first Android-friendly 3D scene prototype.
-## Procedural scene, animated camera, water shader and simple timeline controls.
+## Zeno Studio mobile editor shell. The 3D scene is rendered inside an embedded SubViewport.
 
 const DEMO_LENGTH := 10.0
-
 var elapsed := 0.0
 var playing := true
 var camera: Camera3D
 var ship_root: Node3D
+var world_root: Node3D
 var timeline: HSlider
 var time_label: Label
 var play_button: Button
 var status_label: Label
+var inspector_panel: PanelContainer
+var assets_panel: PanelContainer
+var object_count := 0
+var camera_mode := 0
 
 func _ready() -> void:
+    _build_editor_shell()
     _build_environment()
     _build_water()
     _build_ship()
     _build_camera()
-    _build_ui()
     _set_time(0.0)
 
 func _process(delta: float) -> void:
@@ -26,6 +29,211 @@ func _process(delta: float) -> void:
         elapsed = fmod(elapsed + delta, DEMO_LENGTH)
         _set_time(elapsed)
     _animate_scene()
+
+func _build_editor_shell() -> void:
+    var layer := CanvasLayer.new()
+    layer.name = "EditorUI"
+    add_child(layer)
+
+    var root := Control.new()
+    root.name = "EditorLayout"
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.add_theme_constant_override("separation", 0)
+    layer.add_child(root)
+
+    var column := VBoxContainer.new()
+    column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    column.add_theme_constant_override("separation", 0)
+    root.add_child(column)
+
+    var header := PanelContainer.new()
+    header.custom_minimum_size = Vector2(0, 76)
+    header.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.047, 0.07, 0.98), Color(0.17, 0.22, 0.30)))
+    column.add_child(header)
+    var head_row := HBoxContainer.new()
+    head_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    head_row.add_theme_constant_override("separation", 10)
+    header.add_child(head_row)
+
+    var brand := Label.new()
+    brand.text = "ZENO"
+    brand.add_theme_font_size_override("font_size", 23)
+    brand.add_theme_color_override("font_color", Color(0.96, 0.58, 0.25))
+    head_row.add_child(brand)
+
+    var brand_sub := Label.new()
+    brand_sub.text = "STUDIO  /  SCENE EDITOR"
+    brand_sub.add_theme_font_size_override("font_size", 11)
+    brand_sub.add_theme_color_override("font_color", Color(0.75, 0.80, 0.88))
+    brand_sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    head_row.add_child(brand_sub)
+
+    var save_button := _make_button("SAVE", 72)
+    save_button.pressed.connect(_show_status.bind("Project save point created in this session"))
+    head_row.add_child(save_button)
+
+    var tool_panel := PanelContainer.new()
+    tool_panel.custom_minimum_size = Vector2(0, 58)
+    tool_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.055, 0.07, 0.10, 0.98), Color(0.13, 0.17, 0.23)))
+    column.add_child(tool_panel)
+    var tools := HBoxContainer.new()
+    tools.add_theme_constant_override("separation", 6)
+    tools.alignment = BoxContainer.ALIGNMENT_CENTER
+    tool_panel.add_child(tools)
+
+    var add_btn := _make_button("+ OBJECT", 108)
+    add_btn.pressed.connect(_add_object)
+    tools.add_child(add_btn)
+    var camera_btn := _make_button("CAMERA", 86)
+    camera_btn.pressed.connect(_cycle_camera)
+    tools.add_child(camera_btn)
+    var inspector_btn := _make_button("INSPECT", 86)
+    inspector_btn.pressed.connect(_toggle_inspector)
+    tools.add_child(inspector_btn)
+    var assets_btn := _make_button("ASSETS", 76)
+    assets_btn.pressed.connect(_toggle_assets)
+    tools.add_child(assets_btn)
+
+    var viewport_frame := PanelContainer.new()
+    viewport_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    viewport_frame.add_theme_stylebox_override("panel", _panel_style(Color(0.012, 0.019, 0.031), Color(0.13, 0.18, 0.25)))
+    column.add_child(viewport_frame)
+
+    var viewport_stack := Control.new()
+    viewport_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    viewport_frame.add_child(viewport_stack)
+
+    var viewport_box := SubViewportContainer.new()
+    viewport_box.name = "SceneViewport"
+    viewport_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    viewport_box.stretch = true
+    viewport_stack.add_child(viewport_box)
+
+    var sub_view := SubViewport.new()
+    sub_view.name = "Scene3D"
+    sub_view.size = Vector2i(900, 1200)
+    sub_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+    sub_view.msaa_3d = Viewport.MSAA_2X
+    viewport_box.add_child(sub_view)
+    world_root = Node3D.new()
+    world_root.name = "World"
+    sub_view.add_child(world_root)
+
+    inspector_panel = _build_drawer("INSPECTOR", ["Selected: ContainerShip", "Position  X 0.0  Y 0.0  Z 0.0", "Rotation  X 0°  Y 0°  Z 0°", "Scale  X 1.0  Y 1.0  Z 1.0", "Material: Hull Red", "Lighting: Cinematic"])
+    inspector_panel.visible = false
+    inspector_panel.anchor_left = 0.12
+    inspector_panel.anchor_right = 0.96
+    inspector_panel.anchor_top = 0.08
+    inspector_panel.anchor_bottom = 0.66
+    viewport_stack.add_child(inspector_panel)
+
+    assets_panel = _build_drawer("ASSET LIBRARY", ["SCENE OBJECTS", "ContainerShip  •  3D", "Ocean  •  Shader", "CinematicCamera  •  Camera", "ADD OBJECT to create a primitive"])
+    assets_panel.visible = false
+    assets_panel.anchor_left = 0.04
+    assets_panel.anchor_right = 0.88
+    assets_panel.anchor_top = 0.08
+    assets_panel.anchor_bottom = 0.62
+    viewport_stack.add_child(assets_panel)
+
+    var timeline_panel := PanelContainer.new()
+    timeline_panel.custom_minimum_size = Vector2(0, 190)
+    timeline_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.047, 0.07, 0.99), Color(0.18, 0.23, 0.31)))
+    column.add_child(timeline_panel)
+    var timeline_column := VBoxContainer.new()
+    timeline_column.add_theme_constant_override("separation", 7)
+    timeline_column.add_theme_constant_override("margin_left", 12)
+    timeline_column.add_theme_constant_override("margin_right", 12)
+    timeline_panel.add_child(timeline_column)
+
+    var timeline_head := HBoxContainer.new()
+    timeline_column.add_child(timeline_head)
+    var timeline_title := Label.new()
+    timeline_title.text = "TIMELINE"
+    timeline_title.add_theme_font_size_override("font_size", 13)
+    timeline_title.add_theme_color_override("font_color", Color(0.91, 0.94, 0.98))
+    timeline_head.add_child(timeline_title)
+    var spacer := Control.new()
+    spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    timeline_head.add_child(spacer)
+    time_label = Label.new()
+    time_label.text = "00:00.0 / 00:10.0"
+    time_label.add_theme_font_size_override("font_size", 12)
+    time_label.add_theme_color_override("font_color", Color(0.96, 0.62, 0.32))
+    timeline_head.add_child(time_label)
+
+    timeline = HSlider.new()
+    timeline.min_value = 0.0
+    timeline.max_value = DEMO_LENGTH
+    timeline.step = 0.05
+    timeline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    timeline.value_changed.connect(_on_timeline_changed)
+    timeline_column.add_child(timeline)
+
+    var playback := HBoxContainer.new()
+    playback.alignment = BoxContainer.ALIGNMENT_CENTER
+    playback.add_theme_constant_override("separation", 12)
+    timeline_column.add_child(playback)
+    var restart_btn := _make_button("⟲", 58)
+    restart_btn.pressed.connect(_restart)
+    playback.add_child(restart_btn)
+    play_button = _make_button("Ⅱ  PAUSE", 116)
+    play_button.pressed.connect(_toggle_play)
+    playback.add_child(play_button)
+    var end_btn := _make_button("END", 58)
+    end_btn.pressed.connect(func(): _seek_time(DEMO_LENGTH))
+    playback.add_child(end_btn)
+
+    status_label = Label.new()
+    status_label.text = "LIVE  •  3D VIEWPORT  •  ANDROID WORKSPACE"
+    status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    status_label.add_theme_font_size_override("font_size", 10)
+    status_label.add_theme_color_override("font_color", Color(0.55, 0.65, 0.77))
+    timeline_column.add_child(status_label)
+
+func _panel_style(fill: Color, border_color: Color) -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = fill
+    style.border_color = border_color
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(8)
+    style.content_margin_left = 10
+    style.content_margin_right = 10
+    style.content_margin_top = 7
+    style.content_margin_bottom = 7
+    return style
+
+func _make_button(caption: String, min_width: float) -> Button:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(min_width, 42)
+    button.add_theme_font_size_override("font_size", 12)
+    button.add_theme_color_override("font_color", Color(0.91, 0.94, 0.98))
+    button.add_theme_stylebox_override("normal", _panel_style(Color(0.10, 0.14, 0.20), Color(0.25, 0.32, 0.42)))
+    button.add_theme_stylebox_override("pressed", _panel_style(Color(0.20, 0.13, 0.09), Color(0.96, 0.58, 0.25)))
+    return button
+
+func _build_drawer(title_text: String, lines: Array) -> PanelContainer:
+    var panel := PanelContainer.new()
+    panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.05, 0.075, 0.97), Color(0.96, 0.58, 0.25)))
+    var body := VBoxContainer.new()
+    body.add_theme_constant_override("separation", 12)
+    panel.add_child(body)
+    var heading := Label.new()
+    heading.text = title_text
+    heading.add_theme_font_size_override("font_size", 16)
+    heading.add_theme_color_override("font_color", Color(0.98, 0.65, 0.34))
+    body.add_child(heading)
+    for line in lines:
+        var label := Label.new()
+        label.text = str(line)
+        label.add_theme_font_size_override("font_size", 12)
+        label.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94))
+        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        body.add_child(label)
+    var close_btn := _make_button("CLOSE", 90)
+    close_btn.pressed.connect(func(): panel.visible = false)
+    body.add_child(close_btn)
+    return panel
 
 func _build_environment() -> void:
     var world := WorldEnvironment.new()
@@ -47,14 +255,14 @@ func _build_environment() -> void:
     env.fog_light_color = Color(0.43, 0.39, 0.34)
     env.fog_density = 0.0025
     world.environment = env
-    add_child(world)
+    world_root.add_child(world)
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-28.0, -32.0, 0.0)
     sun.light_energy = 1.8
     sun.shadow_enabled = true
     sun.directional_shadow_max_distance = 180.0
-    add_child(sun)
+    world_root.add_child(sun)
 
 func _build_water() -> void:
     var mesh := PlaneMesh.new()
@@ -71,7 +279,7 @@ func _build_water() -> void:
     mat.set_shader_parameter("deep_color", Color(0.008, 0.075, 0.12))
     mat.set_shader_parameter("shallow_color", Color(0.035, 0.28, 0.34))
     water.material_override = mat
-    add_child(water)
+    world_root.add_child(water)
 
 func _make_box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, roughness := 0.55) -> MeshInstance3D:
     var mesh := BoxMesh.new()
@@ -90,18 +298,12 @@ func _make_box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, roughn
 func _build_ship() -> void:
     ship_root = Node3D.new()
     ship_root.name = "ContainerShip"
-    add_child(ship_root)
-
+    world_root.add_child(ship_root)
     _make_box(ship_root, Vector3(8.0, 2.4, 38.0), Vector3(0, 0.2, 0), Color(0.56, 0.075, 0.055), 0.36)
     _make_box(ship_root, Vector3(7.2, 0.45, 31.0), Vector3(0, 1.48, -0.3), Color(0.12, 0.15, 0.18))
     _make_box(ship_root, Vector3(3.0, 3.4, 4.0), Vector3(0, 3.2, -13.0), Color(0.82, 0.82, 0.75), 0.42)
     _make_box(ship_root, Vector3(1.8, 0.5, 1.8), Vector3(0, 5.15, -13.0), Color(0.92, 0.9, 0.82))
-
-    var container_colors := [
-        Color(0.72, 0.19, 0.08), Color(0.08, 0.25, 0.43),
-        Color(0.72, 0.62, 0.34), Color(0.12, 0.34, 0.25),
-        Color(0.62, 0.25, 0.12)
-    ]
+    var container_colors := [Color(0.72, 0.19, 0.08), Color(0.08, 0.25, 0.43), Color(0.72, 0.62, 0.34), Color(0.12, 0.34, 0.25), Color(0.62, 0.25, 0.12)]
     for row in range(3):
         for col in range(3):
             for tier in range(2):
@@ -109,7 +311,6 @@ func _build_ship() -> void:
                 var z := 9.0 - float(row) * 9.0
                 var x := (float(col) - 1.0) * 2.35
                 _make_box(ship_root, Vector3(2.15, 1.65, 7.7), Vector3(x, 2.55 + float(tier) * 1.72, z), c, 0.7)
-
     _make_box(ship_root, Vector3(5.8, 1.0, 4.0), Vector3(0, 0.5, 19.0), Color(0.48, 0.055, 0.045))
     _make_box(ship_root, Vector3(2.0, 1.0, 2.0), Vector3(0, 2.4, -18.0), Color(0.18, 0.2, 0.22))
 
@@ -119,79 +320,71 @@ func _build_camera() -> void:
     camera.fov = 42.0
     camera.near = 0.1
     camera.far = 600.0
-    add_child(camera)
+    world_root.add_child(camera)
     camera.current = true
-
-func _build_ui() -> void:
-    var layer := CanvasLayer.new()
-    add_child(layer)
-
-    var panel := PanelContainer.new()
-    panel.anchor_left = 0.04
-    panel.anchor_right = 0.96
-    panel.anchor_top = 0.02
-    panel.anchor_bottom = 0.18
-    layer.add_child(panel)
-
-    var layout := VBoxContainer.new()
-    layout.add_theme_constant_override("separation", 10)
-    panel.add_child(layout)
-
-    var heading := Label.new()
-    heading.text = "ZENO STUDIO  /  3D SCENE LAB"
-    heading.add_theme_font_size_override("font_size", 22)
-    layout.add_child(heading)
-
-    status_label = Label.new()
-    status_label.text = "LIVE PREVIEW  •  PROCEDURAL OCEAN + CONTAINER SHIP"
-    status_label.add_theme_font_size_override("font_size", 12)
-    layout.add_child(status_label)
-
-    var controls := HBoxContainer.new()
-    layout.add_child(controls)
-    play_button = Button.new()
-    play_button.text = "PAUSE"
-    play_button.pressed.connect(_toggle_play)
-    controls.add_child(play_button)
-
-    var reset_button := Button.new()
-    reset_button.text = "RESTART"
-    reset_button.pressed.connect(func():
-        elapsed = 0.0
-        _set_time(elapsed)
-    )
-    controls.add_child(reset_button)
-
-    time_label = Label.new()
-    time_label.text = "00:00.0 / 00:10.0"
-    controls.add_child(time_label)
-
-    timeline = HSlider.new()
-    timeline.min_value = 0.0
-    timeline.max_value = DEMO_LENGTH
-    timeline.step = 0.05
-    timeline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    timeline.value_changed.connect(_on_timeline_changed)
-    layout.add_child(timeline)
 
 func _toggle_play() -> void:
     playing = not playing
-    play_button.text = "PAUSE" if playing else "PLAY"
+    play_button.text = "Ⅱ  PAUSE" if playing else "▶  PLAY"
+
+func _restart() -> void:
+    playing = true
+    play_button.text = "Ⅱ  PAUSE"
+    _seek_time(0.0)
+
+func _seek_time(value: float) -> void:
+    elapsed = clampf(value, 0.0, DEMO_LENGTH)
+    _set_time(elapsed)
+    _animate_scene()
 
 func _on_timeline_changed(value: float) -> void:
     elapsed = value
     _set_time(elapsed)
+    _animate_scene()
 
 func _set_time(value: float) -> void:
-    if is_instance_valid(timeline) and abs(timeline.value - value) > 0.06:
+    if is_instance_valid(timeline) and absf(timeline.value - value) > 0.06:
         timeline.set_value_no_signal(value)
     if is_instance_valid(time_label):
         time_label.text = "00:%04.1f / 00:10.0" % value
 
+func _add_object() -> void:
+    object_count += 1
+    var colors := [Color(0.95, 0.43, 0.16), Color(0.16, 0.48, 0.75), Color(0.25, 0.68, 0.48)]
+    var primitive := _make_box(world_root, Vector3(2.5, 2.5, 2.5), Vector3(float(object_count % 4) * 3.0 - 4.5, 2.0, 5.0 + float(object_count) * 2.0), colors[object_count % colors.size()])
+    primitive.name = "Primitive_%02d" % object_count
+    _show_status("Added " + primitive.name + " to the 3D scene")
+
+func _cycle_camera() -> void:
+    camera_mode = (camera_mode + 1) % 3
+    if camera_mode == 0:
+        camera.fov = 42.0
+        _show_status("Camera preset: Cinematic")
+    elif camera_mode == 1:
+        camera.fov = 58.0
+        _show_status("Camera preset: Wide")
+    else:
+        camera.fov = 30.0
+        _show_status("Camera preset: Telephoto")
+
+func _toggle_inspector() -> void:
+    inspector_panel.visible = not inspector_panel.visible
+    assets_panel.visible = false
+
+func _toggle_assets() -> void:
+    assets_panel.visible = not assets_panel.visible
+    inspector_panel.visible = false
+
+func _show_status(message: String) -> void:
+    if is_instance_valid(status_label):
+        status_label.text = message
+
 func _animate_scene() -> void:
+    if not is_instance_valid(camera) or not is_instance_valid(ship_root):
+        return
     var t := elapsed / DEMO_LENGTH
-    var angle := lerp(-0.48, 0.42, t)
-    var radius := lerp(52.0, 34.0, sin(t * PI))
+    var angle := lerpf(-0.48, 0.42, t)
+    var radius := lerpf(52.0, 34.0, sin(t * PI))
     var height := 11.0 + 5.0 * sin(t * PI * 1.4)
     camera.position = Vector3(sin(angle) * radius, height, cos(angle) * radius)
     camera.look_at(Vector3(0.0, 1.5, 0.0), Vector3.UP)
