@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://majsosbshi.github.io/Zeno-Studio/packages/scene-schema/scene.schema.json",
+  "title": "Zeno Scene",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_id",
+    "title",
+    "aspect_ratio",
+    "fps",
+    "duration_seconds",
+    "style",
+    "shots"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "logline": {
+      "type": "string"
+    },
+    "aspect_ratio": {
+      "enum": [
+        "9:16",
+        "16:9",
+        "1:1",
+        "4:5",
+        "custom"
+      ]
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fps": {
+      "type": "number",
+      "enum": [
+        24,
+        25,
+        30,
+        50,
+        60
+      ]
+    },
+    "duration_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "style": {
+      "type": "string"
+    },
+    "language": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "duration_seconds",
+          "visual_description",
+          "camera",
+          "lighting",
+          "assets",
+          "motion"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "visual_description": {
+            "type": "string"
+          },
+          "video_prompt": {
+            "type": "string"
+          },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "lens_mm": {
+                "type": "number",
+                "minimum": 1
+              },
+              "start": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "end": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "movement": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "lens_mm",
+              "movement"
+            ]
+          },
+          "lighting": {
+            "type": "object",
+            "properties": {
+              "time": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "fill": {
+                "type": "string"
+              },
+              "mood": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "time",
+              "key",
+              "fill"
+            ]
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "prompt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "asset_uri": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "motion": {
+            "type": "object",
+            "required": [
+              "type",
+              "intensity"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "intensity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
