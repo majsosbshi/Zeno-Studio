@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "fps": 24,
+  "duration_seconds": 8,
+  "tracks": [
+    {
+      "id": "track-scene",
+      "type": "scene3d",
+      "name": "3D Scene",
+      "enabled": true,
+      "clips": [
+        {
+          "id": "clip-shot-001",
+          "start": 0,
+          "duration": 8,
+          "source": "scene://shot-001",
+          "shot_id": "shot-001"
+        }
+      ]
+    },
+    {
+      "id": "track-camera",
+      "type": "camera",
+      "name": "Camera",
+      "enabled": true,
+      "clips": []
+    },
+    {
+      "id": "track-motion",
+      "type": "motion",
+      "name": "Motion",
+      "enabled": true,
+      "clips": []
+    },
+    {
+      "id": "track-audio",
+      "type": "audio",
+      "name": "Audio",
+      "enabled": true,
+      "clips": []
+    }
+  ]
+}
