@@ -1,0 +1,51 @@
+version: 1
+policy:
+  default_enabled: false
+  require_separate_code_and_weights_license: true
+  require_commercial_use_review: true
+models:
+  - id: qwen3-vl
+    role: planner
+    repository: https://github.com/QwenLM/Qwen3-VL
+    code_license: Apache-2.0 (verify exact repository version)
+    weights_license: REVIEW_REQUIRED
+    runtime: self-hosted GPU or compatible local runtime
+    enabled: false
+  - id: hunyuan3d-2.1
+    role: image_to_3d_asset
+    repository: https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1
+    code_license: REVIEW_REQUIRED
+    weights_license: REVIEW_REQUIRED
+    runtime: Linux/NVIDIA GPU recommended
+    enabled: false
+  - id: wan2.2-ti2v-5b
+    role: video_preview
+    repository: https://github.com/Wan-Video/Wan2.2
+    code_license: Apache-2.0 (verify exact repository version)
+    weights_license: REVIEW_REQUIRED
+    runtime: self-hosted GPU
+    enabled: false
+  - id: comfyui
+    role: workflow_runtime
+    repository: https://github.com/comfy-org/ComfyUI
+    code_license: GPL-3.0
+    weights_license: NOT_APPLICABLE
+    runtime: separate service
+    enabled: false
+  - id: blender
+    role: scene_and_render
+    repository: https://www.blender.org/
+    code_license: GPL-3.0-or-later
+    weights_license: NOT_APPLICABLE
+    runtime: local or self-hosted worker
+    enabled: false
+  - id: ffmpeg
+    role: media_pipeline
+    repository: https://ffmpeg.org/
+    code_license: LGPL-2.1-or-later_or_GPL-2.0-or-later-depending-on-build
+    weights_license: NOT_APPLICABLE
+    runtime: media worker
+    enabled: false
+notes:
+  - "Entries are planning records, not legal advice or a verified license audit."
+  - "Enable a model only after checking the exact weight card, dependencies, custom nodes and commercial-use terms."
