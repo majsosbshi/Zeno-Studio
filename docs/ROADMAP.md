@@ -11,6 +11,8 @@
 - [x] Model registry separates code and weight license review
 - [x] Blender scene builder creates editable .blend and preview frames from scene.json
 - [x] FFmpeg script assembles H.264 MP4 from rendered frames
+- [x] Curated open-source stack documented with license and integration boundaries
+- [x] Imported GLB skeletal animation playback controls added
 - [x] ComfyUI integration requirements documented; no unverified workflow is presented as working
 - [x] Architecture, API and prompt-format documentation
 
