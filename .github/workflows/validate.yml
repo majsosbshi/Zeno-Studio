@@ -1,0 +1,58 @@
+name: Validate Zeno Studio
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate browser module syntax
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {spawnSync} from 'node:child_process';
+          for (const file of ['index.html','ai-studio.html']) {
+            const html=readFileSync(file,'utf8');
+            const scripts=[...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
+            if(!scripts.length) throw new Error('No module script in '+file);
+            scripts.forEach((m,i)=>{
+              const path='/tmp/'+file.replace('.html','')+'-'+i+'.mjs';
+              writeFileSync(path,m[1]);
+              const r=spawnSync('node',['--check',path],{encoding:'utf8'});
+              if(r.status!==0){process.stderr.write(r.stderr||r.stdout);process.exit(r.status||1);}
+            });
+            console.log('Validated '+file);
+          }
+          for (const f of ['packages/scene-schema/scene.schema.json','packages/timeline-engine/timeline.schema.json']) JSON.parse(readFileSync(f,'utf8'));
+          console.log('Validated JSON schemas');
+          NODE
+      - name: Validate Python API syntax
+        run: python -m compileall -q services/api
+      - name: Validate project contracts
+        run: |
+          python -m pip install --quiet jsonschema==4.23.0
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+          scene_schema=json.loads(Path('packages/scene-schema/scene.schema.json').read_text())
+          timeline_schema=json.loads(Path('packages/timeline-engine/timeline.schema.json').read_text())
+          scene=json.loads(Path('examples/scene.example.json').read_text())
+          timeline=json.loads(Path('examples/timeline.example.json').read_text())
+          Draft202012Validator.check_schema(scene_schema)
+          Draft202012Validator.check_schema(timeline_schema)
+          Draft202012Validator(scene_schema).validate(scene)
+          Draft202012Validator(timeline_schema).validate(timeline)
+          print('Scene and timeline examples match their schemas.')
+          PY
