@@ -9,6 +9,9 @@
 - [x] API contract and FastAPI project persistence scaffold
 - [x] Docker Compose scaffold for API + Redis
 - [x] Model registry separates code and weight license review
+- [x] Blender scene builder creates editable .blend and preview frames from scene.json
+- [x] FFmpeg script assembles H.264 MP4 from rendered frames
+- [x] ComfyUI integration requirements documented; no unverified workflow is presented as working
 - [x] Architecture, API and prompt-format documentation
 
 ## Next production milestones
