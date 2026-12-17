@@ -1,0 +1,20 @@
+services:
+  zeno-api:
+    build: ../services/api
+    ports:
+      - "8000:8000"
+    environment:
+      ZENO_DATA_DIR: /data
+      ZENO_WORKERS_CONFIGURED: "false"
+    volumes:
+      - zeno-api-data:/data
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - zeno-redis-data:/data
+    restart: unless-stopped
+volumes:
+  zeno-api-data:
+  zeno-redis-data:
