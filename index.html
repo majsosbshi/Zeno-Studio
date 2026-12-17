@@ -60,7 +60,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <main class="workspace"><div class="viewport"><canvas id="view"></canvas></div><div class="overlay"><span class="chip">اسحب لتدوير الكاميرا · قرّب بإصبعين</span><span class="chip" id="selection">لا يوجد تحديد</span></div><div class="status" id="status">تهيئة محرك 3D…</div>
 <div class="toolbar"><button id="move" class="active" title="تحريك">↔</button><button id="rotate" title="دوران">⟳</button><button id="scale" title="تحجيم">⤢</button><button id="focus" title="تركيز">⌖</button></div>
 <aside class="side" id="side"><div class="side-head"><span id="sideTitle">خصائص العنصر</span><button id="closeSide">✕</button></div><div class="side-body" id="sideBody"></div></aside><div class="toast" id="toast"></div></main>
-<section class="bottom"><nav class="tools"><button id="cube">＋ مكعب</button><button id="sphere">◉ كرة</button><button id="cylinder">⬭ أسطوانة</button><button id="cone">△ مخروط</button><button id="torus">◉ حلقة</button><button id="water">≈ ماء متحرك</button><button id="ground">▱ أرضية</button><button id="pointLight">☼ ضوء</button><button id="hierarchy">▦ العناصر</button><button id="inspector">⚙ الخصائص</button><button id="environment">☀ البيئة</button><button id="aiPlan">▤ خطة الفيلم</button><button id="aiDirector" class="primary">✦ مخرج AI</button><button id="keyframe">◆ مفتاح عنصر</button><button id="cameraKey">⌖ مفتاح كاميرا</button><button id="record">● تسجيل فيديو</button></nav>
+<section class="bottom"><nav class="tools"><button id="cube">＋ مكعب</button><button id="sphere">◉ كرة</button><button id="cylinder">⬭ أسطوانة</button><button id="cone">△ مخروط</button><button id="torus">◉ حلقة</button><button id="water">≈ ماء متحرك</button><button id="ground">▱ أرضية</button><button id="pointLight">☼ ضوء</button><button id="hierarchy">▦ العناصر</button><button id="inspector">⚙ الخصائص</button><button id="environment">☀ البيئة</button><button id="sceneLibrary">▧ مكتبة المشاهد</button><button id="aiPlan">▤ خطة الفيلم</button><button id="aiDirector" class="primary">✦ مخرج AI</button><button id="keyframe">◆ مفتاح عنصر</button><button id="cameraKey">⌖ مفتاح كاميرا</button><button id="record">● تسجيل فيديو</button></nav>
 <div class="timeline"><div class="time-actions"><button id="play">▶ تشغيل</button><button id="stop">■ إيقاف</button><button id="setKey">◆ حفظ مفتاح</button></div><div class="time-area"><div class="time-head"><span>الخط الزمني · <strong id="timeLabel">00:00 / 00:10</strong></span><span id="keyCount">0 مفاتيح</span></div><input id="scrub" type="range" min="0" max="10" step=".01" value="0"><div class="track" id="track"><span class="tick" style="left:25%"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span></div></div></div></section>
 </div>
 <script type="module">
@@ -97,7 +97,7 @@ function addObject(type,announce=true){
  const mesh=new THREE.Mesh(geo,mat);mesh.userData.zenoId=crypto.randomUUID();mesh.name=({box:'مكعب',sphere:'كرة',cylinder:'أسطوانة',cone:'مخروط',torus:'حلقة',water:'سطح ماء متحرك',ground:'منصة'})[type]+' '+(items.length+1);mesh.rotation.x=type==='water'?-Math.PI/2:0;mesh.position.set((Math.random()-.5)*2,(type==='ground'||type==='water')?-.04:.9,(Math.random()-.5)*2);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);items.push(mesh);select(mesh);if(announce)notify('أُضيف '+mesh.name);return mesh;
 }
 function select(o){selected=o;if(o){gizmo.attach(o);$('#selection').textContent=o.name;$('#focus').disabled=false}else{gizmo.detach();$('#selection').textContent='لا يوجد تحديد'};$('#status').textContent=(o?'محدد: '+o.name:'لا يوجد تحديد')+' · '+items.length+' عناصر';if(side.classList.contains('open')&&$('#sideTitle').textContent==='خصائص العنصر')showInspector()}
-function showSide(title){$('#sideTitle').textContent=title;side.classList.add('open');if(title==='خصائص العنصر')showInspector();else if(title==='العناصر')showHierarchy();else if(title==='خطة الفيلم')showAIPlan();else showEnvironment()}
+function showSide(title){$('#sideTitle').textContent=title;side.classList.add('open');if(title==='خصائص العنصر')showInspector();else if(title==='العناصر')showHierarchy();else if(title==='خطة الفيلم')showAIPlan();else if(title==='مكتبة المشاهد')showLibrary();else showEnvironment()}
 function closeSide(){side.classList.remove('open')}
 function triple(label,axis,vec){return '<div class="field"><label>'+label+'</label><div class="triple">'+['x','y','z'].map(k=>'<input type="number" step=".1" data-v="'+axis+k+'" value="'+vec[k].toFixed(2)+'">').join('')+'</div></div>'}
 function showInspector(){
@@ -116,6 +116,60 @@ function showHierarchy(){sideBody.innerHTML='<div class="panel"><h3>قائمة �
 function escHTML(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
 function showAIPlan(){if(!aiPlan||!Array.isArray(aiPlan.scenes)){sideBody.innerHTML='<div class="empty">لا توجد خطة فيلم. افتح مخرج AI وأنشئ خطة أولاً.</div>';return;}sideBody.innerHTML='<div class="panel"><h3>'+escHTML(aiPlan.title||'خطة الفيلم')+'</h3><p class="muted">'+escHTML(aiPlan.logline||'')+'</p><button id="copyPlan" class="primary">نسخ الخطة الكاملة</button></div>'+aiPlan.scenes.map((x,i)=>'<div class="panel"><h3>المشهد '+(i+1)+' · '+escHTML(x.title||'')+'</h3><p class="muted">المدة: '+Number(x.duration_seconds||0)+' ثوانٍ</p><p>'+escHTML(x.visual_description||'')+'</p><p class="muted">الكاميرا: '+escHTML(x.camera_movement||'')+'</p><p class="muted">الحركة: '+escHTML(x.action||'')+'</p><button data-scene="'+i+'">عرض تعليمات المشهد</button><pre id="scenePrompt'+i+'" style="display:none;white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;color:#b8c6d8">'+escHTML(x.video_prompt||'')+'</pre></div>').join('');sideBody.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>{const p=$('#scenePrompt'+b.dataset.scene);p.style.display=p.style.display==='none'?'block':'none'});$('#copyPlan').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(aiPlan,null,2));notify('تم نسخ خطة الفيلم')}catch(e){notify('تعذر النسخ في هذا المتصفح')}}}
 function showEnvironment(){sideBody.innerHTML='<div class="panel"><h3>إعدادات البيئة</h3><div class="field"><label>لون الخلفية</label><input type="color" id="bgColor" value="#0b1421"></div><div class="field"><label>مدى الضباب <span id="fogV">110</span></label><input id="fogRange" type="range" min="25" max="240" step="5" value="110"></div><div class="field"><label>التعريض الضوئي <span id="expV">'+renderer.toneMappingExposure.toFixed(2)+'</span></label><input id="exposure" type="range" min=".4" max="2" step=".05" value="'+renderer.toneMappingExposure+'"></div><div class="field"><label>مظهر الإضاءة</label><select id="envPreset"><option value="studio">استوديو ناعم</option><option value="sunset">غروب دافئ</option><option value="night">ليل بارد</option></select></div><div class="field"><label>زوايا الكاميرا الجاهزة</label><div class="triple"><button id="camWide">واسعة</button><button id="camClose">قريبة</button><button id="camTop">علوية</button></div></div><button id="applyEnv" class="primary">تطبيق الإعداد</button></div><div class="panel"><h3>تلميح</h3><span class="muted">استخدم ضوءاً رئيسياً مع ضوء تعبئة للحصول على عمق بصري أفضل.</span></div>';$('#bgColor').oninput=e=>scene.background.set(e.target.value);$('#fogRange').oninput=e=>{if(scene.fog){scene.fog.near=Math.max(8,+e.target.value*.22);scene.fog.far=+e.target.value;$('#fogV').textContent=e.target.value}};$('#camWide').onclick=()=>{camera.position.set(13,9,16);orbit.target.set(0,1,0);orbit.update()};$('#camClose').onclick=()=>{camera.position.set(4,3,5);orbit.target.set(0,1,0);orbit.update()};$('#camTop').onclick=()=>{camera.position.set(0,22,.01);orbit.target.set(0,0,0);orbit.update()};$('#exposure').oninput=e=>{renderer.toneMappingExposure=+e.target.value;$('#expV').textContent=(+e.target.value).toFixed(2)};$('#applyEnv').onclick=()=>{const v=$('#envPreset').value;if(v==='sunset'){scene.background.set('#34251f');lights[0].color.set('#ffbd83');lights[0].intensity=3.6;lights[1].color.set('#7b9bd6')}else if(v==='night'){scene.background.set('#07101e');lights[0].color.set('#a7c7ff');lights[0].intensity=2;lights[1].color.set('#4b75c4')}else{scene.background.set($('#bgColor').value);lights[0].color.set('#ffdfb0');lights[0].intensity=3.2;lights[1].color.set('#8bbcff')}notify('تم تطبيق البيئة')}}
+
+function showLibrary(){
+ sideBody.innerHTML='<div class="panel"><h3>قوالب مشاهد جاهزة · SCENE STARTERS</h3><p class="muted">أنشئ مشهدًا أوليًا قابلًا للتعديل بدل البدء من مساحة فارغة. القوالب تبني مجسمات Three.js فعلية داخل المشروع.</p><button class="object" data-template="ocean">🚢 مشهد قناة وميناء — سفينة وحاويات وماء</button><button class="object" data-template="desert">🏜️ مشهد صحراء — كثبان وصخور وإضاءة</button><button class="object" data-template="scifi">✦ مشهد خيال علمي — منصة وحلقات وأبراج</button></div><div class="panel"><h3>ملاحظة</h3><p class="muted">هذه نقطة انطلاق هندسية وليست أصولًا سينمائية جاهزة. يمكنك تحديد كل عنصر وتعديل موقعه وخامته وتحريكه من الخط الزمني.</p></div>';
+ sideBody.querySelectorAll('[data-template]').forEach(b=>b.onclick=()=>buildTemplate(b.dataset.template));
+}
+function clearTemplateObjects(){
+ items.forEach(o=>{scene.remove(o);o.traverse?.(n=>{if(n.geometry)n.geometry.dispose();if(n.material){if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material.dispose()}})});
+ items=[];keyframes=[];cameraKeyframes=[];selected=null;gizmo.detach();updateTimeline();
+}
+function templateObject(type,name,pos,scale,color,opts={}){
+ const o=addObject(type,false);o.name=name;o.position.set(pos[0],pos[1],pos[2]);o.scale.set(scale[0],scale[1],scale[2]);
+ if(o.material&&o.material.color){o.material.color.set(color);o.material.roughness=opts.roughness??.62;o.material.metalness=opts.metalness??.08;}
+ if(opts.rotation)o.rotation.set(opts.rotation[0],opts.rotation[1],opts.rotation[2]);
+ return o;
+}
+function buildTemplate(kind){
+ clearTemplateObjects();
+ if(kind==='ocean'){
+  templateObject('water','مياه القناة المتحركة',[0,-.12,0],[1.7,1,1.7],'#087da5',{roughness:.22,metalness:.25});
+  templateObject('box','بدن سفينة الحاويات',[0,.72,0],[4.2,.62,1.15],'#202d3c',{roughness:.42,metalness:.35});
+  templateObject('box','سطح السفينة',[0,1.08,0],[3.65,.12,1.02],'#d0d3d5');
+  templateObject('box','جسر القيادة',[-1.35,1.65,0],[.72,1.05,.88],'#e6e2d7');
+  const colors=['#bd4b36','#d4a13c','#315f8c','#4b8768','#b9bfc7'];
+  for(let row=0;row<2;row++)for(let i=0;i<7;i++){
+   const x=-1.45+i*.48,z=(row?-.31:.31);
+   templateObject('box','حاوية شحن '+(row*7+i+1),[x,1.35+row*.48,z],[.44,.42,.42],colors[(i+row*2)%colors.length],{roughness:.72});
+  }
+  templateObject('cylinder','عمود إرساء',[3.3,.55,-2.3],[.35,.6,.35],'#596b7d');
+  camera.position.set(7,5,8);orbit.target.set(0,.8,0);
+ }else if(kind==='desert'){
+  templateObject('ground','أرضية رملية',[0,-.2,0],[3,.3,3],'#b78b53',{roughness:1});
+  for(let i=0;i<8;i++){
+   const x=Math.sin(i*2.4)*5,z=Math.cos(i*1.7)*4;
+   templateObject('sphere','كثيب رملي '+(i+1),[x,-.12,z],[1.9+((i%3)*.4),.32+((i%2)*.12),1.15+((i%3)*.25)],i%2?'#c99a5d':'#a87943',{roughness:1});
+  }
+  for(let i=0;i<9;i++){
+   const x=Math.sin(i*3.1)*6,z=Math.cos(i*2.1)*5;
+   templateObject('sphere','صخرة صحراوية '+(i+1),[x,.05,z],[.22+(i%3)*.12,.18+(i%2)*.16,.2+(i%4)*.08],'#62513f',{roughness:1});
+  }
+  camera.position.set(9,7,10);orbit.target.set(0,0,0);
+ }else if(kind==='scifi'){
+  templateObject('cylinder','منصة معدنية',[0,-.12,0],[3.8,.22,3.8],'#344b61',{roughness:.3,metalness:.8});
+  templateObject('torus','حلقة طاقة رئيسية',[0,1.4,0],[1.9,1.9,1.9],'#d49a48',{roughness:.24,metalness:.85});
+  templateObject('torus','حلقة داخلية',[0,1.4,0],[1.15,1.15,1.15],'#4c9cbd',{roughness:.2,metalness:.7,rotation:[Math.PI/2,0,0]});
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4,x=Math.cos(a)*3,z=Math.sin(a)*3;
+   templateObject('cylinder','برج طاقة '+(i+1),[x,.75,z],[.22,1.5,.22],i%2?'#3b86a5':'#b77d3b',{roughness:.28,metalness:.7});
+  }
+  templateObject('sphere','قلب طاقة',[0,1.35,0],[.35,.35,.35],'#79d8ee',{roughness:.12,metalness:.3});
+  camera.position.set(8,6,9);orbit.target.set(0,1,0);
+ }
+ orbit.update();select(items[0]||null);closeSide();notify('تم إنشاء قالب المشهد. يمكنك تعديل كل عنصر الآن.');
+}
+
 function addLight(){const l=new THREE.PointLight(0xffc477,48,35,2);l.position.set(2,4,2);l.castShadow=true;l.name='ضوء نقطي '+(lights.length-1);scene.add(l);lights.push(l);notify('تمت إضافة ضوء نقطي')}
 function focusSelected(){if(!selected)return;const box=new THREE.Box3().setFromObject(selected),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()).length();orbit.target.copy(center);const dir=new THREE.Vector3().subVectors(camera.position,orbit.target).normalize();camera.position.copy(center).addScaledVector(dir,Math.max(3,size*1.6));orbit.update()}
 function deleteSelected(){if(!selected)return;scene.remove(selected);gizmo.detach();items=items.filter(o=>o!==selected);selected=null;select(null);showInspector();notify('تم حذف العنصر')}
@@ -134,7 +188,7 @@ function advance(dt){playhead+=dt;if(playhead>=duration){playhead=duration;playi
 function play(){if(playing){playing=false;$('#play').textContent='▶ تشغيل';return}if(playhead>=duration){playhead=0;$('#scrub').value=0}playing=true;$('#play').textContent='Ⅱ إيقاف'}
 function stop(){playing=false;playhead=0;$('#scrub').value=0;applyAnimation(0);applyCameraAnimation(0);$('#play').textContent='▶ تشغيل';updateTimeline()}
 function recordVideo(){if(!canvas.captureStream||!window.MediaRecorder){notify('تسجيل الفيديو غير مدعوم في هذا المتصفح؛ جرّب Chrome');return}if(recording){recording.stop();return}const stream=canvas.captureStream(30),chunks=[];let mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';try{recording=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:12000000})}catch(e){notify('تعذر بدء التسجيل على هذا الجهاز');return}recording.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recording.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='zeno-animation.webm';a.click();URL.revokeObjectURL(url);stream.getTracks().forEach(t=>t.stop());recording=null;$('#record').textContent='● تسجيل فيديو';notify('تم حفظ الفيديو بصيغة WebM')};recording.start();$('#record').textContent='■ إيقاف التسجيل';if(!playing)play();notify('بدأ تسجيل المشهد؛ أوقفه عند الانتهاء')}
-$('#cube').onclick=()=>addObject('box');$('#sphere').onclick=()=>addObject('sphere');$('#cylinder').onclick=()=>addObject('cylinder');$('#cone').onclick=()=>addObject('cone');$('#torus').onclick=()=>addObject('torus');$('#water').onclick=()=>addObject('water');$('#ground').onclick=()=>addObject('ground');$('#pointLight').onclick=addLight;$('#hierarchy').onclick=()=>showSide('العناصر');$('#inspector').onclick=()=>showSide('خصائص العنصر');$('#environment').onclick=()=>showSide('البيئة');$('#aiPlan').onclick=()=>showSide('خطة الفيلم');$('#closeSide').onclick=closeSide;
+$('#cube').onclick=()=>addObject('box');$('#sphere').onclick=()=>addObject('sphere');$('#cylinder').onclick=()=>addObject('cylinder');$('#cone').onclick=()=>addObject('cone');$('#torus').onclick=()=>addObject('torus');$('#water').onclick=()=>addObject('water');$('#ground').onclick=()=>addObject('ground');$('#pointLight').onclick=addLight;$('#hierarchy').onclick=()=>showSide('العناصر');$('#inspector').onclick=()=>showSide('خصائص العنصر');$('#environment').onclick=()=>showSide('البيئة');$('#aiPlan').onclick=()=>showSide('خطة الفيلم');$('#sceneLibrary').onclick=()=>showSide('مكتبة المشاهد');$('#closeSide').onclick=closeSide;
 $('#move').onclick=()=>setMode('translate');$('#rotate').onclick=()=>setMode('rotate');$('#scale').onclick=()=>setMode('scale');$('#focus').onclick=focusSelected;
 $('#aiDirector').onclick=()=>location.href='ai-studio.html';$('#keyframe').onclick=snapshot;$('#cameraKey').onclick=snapshotCamera;$('#setKey').onclick=snapshot;$('#play').onclick=play;$('#stop').onclick=stop;$('#scrub').oninput=e=>{playing=false;playhead=+e.target.value;applyAnimation(playhead);applyCameraAnimation(playhead);$('#play').textContent='▶ تشغيل';updateTimeline()};
 $('#newProject').onclick=()=>{if(!confirm('بدء مشروع جديد؟ سيتم مسح المشهد الحالي غير المحفوظ.'))return;items.forEach(o=>scene.remove(o));items=[];keyframes=[];cameraKeyframes=[];aiPlan=null;localStorage.removeItem('zeno-ai-plan');addObject('box',false);stop();select(items[0]);updateTimeline();notify('مشروع جديد جاهز')};
